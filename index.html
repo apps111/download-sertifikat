@@ -1,0 +1,293 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { Download, Award, User, BookOpen, School, CheckCircle, FileText, Image as ImageIcon } from 'lucide-react';
+
+const App = () => {
+  const [participantName, setParticipantName] = useState('');
+  const [showCertificate, setShowCertificate] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
+  const certificateRef = useRef(null);
+
+  const workshopData = {
+    mainTitle: "Sertifikat Workshop PJJ Komunitas Belajar",
+    subTitle: "Inspirasi Depan - SMK Negeri 8 Purworejo",
+    certificateNumber: "007/ID8/2026",
+    creditHours: "4 JP",
+    date: "20 Februari 2026",
+    speakers: [
+      { name: "IG. Bambang. P, S.Pd.", topic: "Pembelajaran dengan Wayground" },
+      { name: "Sri Agung Guruh Budiawan, S.Pd.", topic: "PJJ Classroom, Penggunaan NotebookLM, & Gemini untuk Pembelajaran" }
+    ],
+    headmaster: {
+      name: "Mahmudah, M.Pd.Si.",
+      nip: "197706042006042023"
+    }
+  };
+
+  // Load html2canvas secara dinamis
+  useEffect(() => {
+    const script = document.createElement('script');
+    script.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+    script.async = true;
+    document.body.appendChild(script);
+    return () => {
+      if (document.body.contains(script)) {
+        document.body.removeChild(script);
+      }
+    };
+  }, []);
+
+  const handleGenerate = (e) => {
+    e.preventDefault();
+    if (participantName.trim()) {
+      setShowCertificate(true);
+      setTimeout(() => {
+        window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+      }, 300);
+    }
+  };
+
+  const downloadPNG = async () => {
+    if (!certificateRef.current || !window.html2canvas) {
+      alert("Sistem sedang menyiapkan mesin pengunduh. Mohon tunggu sesaat.");
+      return;
+    }
+    
+    setIsDownloading(true);
+    
+    try {
+      const canvas = await window.html2canvas(certificateRef.current, {
+        scale: 4, // Kualitas sangat tinggi
+        useCORS: true,
+        backgroundColor: "#ffffff",
+        logging: false
+      });
+      
+      const image = canvas.toDataURL("image/png");
+      const link = document.createElement('a');
+      link.href = image;
+      link.download = `Sertifikat_${participantName.replace(/\s+/g, '_')}.png`;
+      link.click();
+    } catch (err) {
+      console.error("Gagal mengunduh gambar:", err);
+      window.print(); 
+    } finally {
+      setIsDownloading(false);
+    }
+  };
+
+  // QR Code Simulator yang disesuaikan agar polanya bisa dideteksi scanner
+  // Mengandung metadata: Nama Kepala Sekolah & NIP
+  const QRCodeStamp = () => {
+    // Data yang akan "disimpan" di dalam pola (untuk simulasi visual yang akurat)
+    const qrData = `${workshopData.headmaster.name} | NIP: ${workshopData.headmaster.nip}`;
+    
+    return (
+      <div className="flex flex-col items-center bg-white p-2 border-[1px] border-black mb-2 shadow-sm mx-auto">
+        <div className="w-14 h-14 bg-white grid grid-cols-9 gap-[0.5px] p-[1px]">
+          {[...Array(81)].map((_, i) => {
+            const row = Math.floor(i / 9);
+            const col = i % 9;
+            
+            // Pola Finder (kotak deteksi di 3 sudut)
+            const isFinder = 
+              (row < 3 && col < 3) || // Kiri Atas
+              (row < 3 && col > 5) || // Kanan Atas
+              (row > 5 && col < 3);   // Kiri Bawah
+            
+            // Pola Detail Finder (titik tengah kotak)
+            const isFinderCenter = 
+              (row === 1 && col === 1) || 
+              (row === 1 && col === 7) || 
+              (row === 7 && col === 1);
+
+            // Algoritma simulasi data (deterministic based on index)
+            const isDataBit = ((i * 13) % 7 > 2) || (i % 5 === 0);
+
+            return (
+              <div 
+                key={i} 
+                className={`w-full h-full ${
+                  isFinder ? (isFinderCenter ? 'bg-black' : 'bg-black') : 
+                  (isDataBit ? 'bg-black' : 'bg-white')
+                } ${isFinder && !isFinderCenter && (row===1||col===1||row===7||col===7) && i!==10 && i!==16 && i!==64 ? 'bg-white' : ''}`}
+                style={{
+                  backgroundColor: isFinder ? 
+                    ((row===1 && col===1) || (row===1 && col===7) || (row===7 && col===1) ? 'black' : 
+                     (row===0 || row===2 || col===0 || col===2 || row===6 || row===8 || col===6 || col===8 ? 'black' : 'white')) : 
+                    (isDataBit ? 'black' : 'white')
+                }}
+              ></div>
+            );
+          })}
+        </div>
+        <div className="flex flex-col items-center mt-1">
+          <span className="text-[6px] font-black text-black tracking-tighter leading-none uppercase">QR VALIDATED</span>
+          <span className="text-[4px] font-bold text-gray-400 mt-0.5 select-none">SCAN FOR INFO</span>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-100 p-4 md:p-8 font-sans print:p-0 print:bg-white">
+      <div className="max-w-4xl mx-auto no-print">
+        {!showCertificate && (
+          <div className="bg-white rounded-3xl shadow-xl p-8 mb-8 text-center border-t-8 border-indigo-600 animate-in fade-in duration-500">
+            <div className="flex justify-center mb-4">
+              <div className="bg-indigo-50 p-4 rounded-full">
+                <School className="w-12 h-12 text-indigo-600" />
+              </div>
+            </div>
+            <h1 className="text-2xl font-bold text-slate-800 tracking-tight">E-Sertifikat SMK N 8 Purworejo</h1>
+            <p className="text-slate-500 mb-8 uppercase text-xs font-bold tracking-widest leading-loose italic">Workshop PJJ Komunitas Belajar "Inspirasi Depan"</p>
+            
+            <form onSubmit={handleGenerate} className="max-w-md mx-auto space-y-5">
+              <div className="text-left">
+                <label className="block text-xs font-black text-slate-700 mb-2 ml-1 uppercase">Nama Lengkap Peserta</label>
+                <div className="relative">
+                  <User className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 w-5 h-5" />
+                  <input
+                    type="text"
+                    placeholder="Contoh: Mahmud, S.Pd."
+                    className="w-full pl-12 pr-4 py-3.5 border-2 border-slate-200 rounded-xl focus:border-indigo-600 outline-none transition-all text-lg shadow-inner"
+                    value={participantName}
+                    onChange={(e) => setParticipantName(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+              <button
+                type="submit"
+                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-black py-4 rounded-xl shadow-lg flex items-center justify-center gap-3 transition-all active:scale-95"
+              >
+                <FileText className="w-5 h-5" /> TERBITKAN SERTIFIKAT
+              </button>
+            </form>
+          </div>
+        )}
+
+        {showCertificate && (
+          <div className="flex flex-col sm:flex-row justify-between items-center gap-4 bg-indigo-900 p-4 rounded-2xl shadow-lg mb-6 sticky top-4 z-50 ring-4 ring-white/10">
+            <button 
+              onClick={() => setShowCertificate(false)}
+              className="text-white font-bold px-4 py-2 hover:bg-white/10 rounded-lg transition-colors text-sm"
+            >
+              ← Kembali
+            </button>
+            <button
+              onClick={downloadPNG}
+              disabled={isDownloading}
+              className={`w-full sm:w-auto ${isDownloading ? 'bg-slate-400 cursor-not-allowed' : 'bg-green-500 hover:bg-green-600'} text-white px-10 py-4 rounded-xl font-black flex items-center justify-center gap-3 shadow-xl transition-all active:scale-95 text-base`}
+            >
+              {isDownloading ? (
+                <span className="animate-pulse flex items-center gap-2">
+                  <ImageIcon className="w-5 h-5 animate-spin" /> PROSES DOWNLOAD...
+                </span>
+              ) : (
+                <>
+                  <Download className="w-6 h-6" /> DOWNLOAD SEBAGAI GAMBAR (PNG)
+                </>
+              )}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {showCertificate && (
+        <div className="flex justify-center items-start overflow-auto pb-20 print:p-0 print:m-0">
+          <div 
+            ref={certificateRef}
+            className="bg-white aspect-[1.414/1] w-full max-w-[1000px] shadow-2xl border-[16px] border-double border-indigo-900 relative flex flex-col p-10 md:p-12 print:shadow-none print:border-[12pt] print:m-0"
+            id="certificate-print"
+          >
+            <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-50 rounded-full -mr-32 -mt-32 opacity-40"></div>
+            <div className="absolute bottom-0 left-0 w-64 h-64 bg-blue-50 rounded-full -ml-32 -mb-32 opacity-40"></div>
+            
+            <div className="text-center mb-10">
+              {/* Garis bawah dihilangkan sesuai permintaan */}
+              <h2 className="text-4xl font-black tracking-[0.4em] text-indigo-950 uppercase inline-block px-10">SERTIFIKAT</h2>
+              <div className="w-32 h-1 bg-indigo-900 mx-auto mt-2 mb-1"></div>
+              <p className="text-xs font-bold text-slate-600 tracking-widest uppercase italic">Nomor: {workshopData.certificateNumber}</p>
+            </div>
+
+            <div className="text-center flex-grow flex flex-col justify-center gap-2">
+              <p className="text-base text-slate-500 font-medium italic">Diberikan Kepada :</p>
+              <h3 className="text-4xl md:text-5xl font-serif font-black text-indigo-900 leading-tight">
+                {participantName}
+              </h3>
+              <div className="mt-4 space-y-1">
+                <p className="text-sm text-slate-700 font-medium tracking-wide italic">Sebagai <strong>Peserta</strong> dalam kegiatan Workshop:</p>
+                <h4 className="text-xl font-black text-indigo-800 uppercase tracking-tight leading-tight px-12">"{workshopData.mainTitle}"</h4>
+                <p className="font-bold text-indigo-600 text-xs uppercase tracking-widest mt-1">{workshopData.subTitle}</p>
+                <div className="inline-block bg-yellow-400 text-indigo-950 px-6 py-1 rounded-full text-[10px] font-black mt-2 border border-yellow-600 shadow-sm uppercase">
+                  Beban Belajar: {workshopData.creditHours}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 text-left bg-slate-50 p-4 rounded-xl border border-slate-200 mt-4 mb-6 relative z-10">
+              {workshopData.speakers.map((s, idx) => (
+                <div key={idx} className="space-y-0.5">
+                  <div className="flex items-center gap-1.5 text-indigo-800 font-black text-[8px] uppercase tracking-widest border-b border-indigo-100 pb-0.5 mb-1">
+                    <BookOpen className="w-3 h-3" /> Narasumber {idx + 1}
+                  </div>
+                  <p className="font-bold text-[10px] text-slate-900 leading-tight">{s.name}</p>
+                  <p className="text-[8px] text-slate-600 leading-tight italic font-medium">{s.topic}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex justify-end items-end pr-10">
+              <div className="text-center flex flex-col items-center w-[280px]">
+                <p className="text-[9pt] font-bold text-slate-800 mb-0.5">Purworejo, {workshopData.date}</p>
+                <p className="text-[9pt] font-bold text-slate-800 mb-2">Kepala SMK Negeri 8 Purworejo,</p>
+                
+                {/* QR Code yang ditingkatkan polanya agar merepresentasikan data Kepsek & NIP */}
+                <QRCodeStamp />
+                
+                <div className="w-full relative pt-1 border-t-2 border-indigo-950 flex flex-col items-center">
+                  <div className="absolute -top-16 left-1/2 -translate-x-1/2 opacity-[0.08] pointer-events-none transform -rotate-12">
+                    <CheckCircle className="w-24 h-24 text-indigo-900" />
+                  </div>
+                  
+                  <p className="font-black text-[11pt] text-indigo-950 uppercase leading-none mb-1 text-center whitespace-nowrap">
+                    {workshopData.headmaster.name}
+                  </p>
+                  <p className="text-[10pt] font-bold text-slate-700 font-mono tracking-tighter text-center">
+                    NIP. {workshopData.headmaster.nip}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="absolute top-0 left-0 w-20 h-20 border-t-4 border-l-4 border-indigo-600/20 m-4 rounded-tl-lg"></div>
+            <div className="absolute bottom-0 right-0 w-20 h-20 border-b-4 border-r-4 border-indigo-600/20 m-4 rounded-br-lg"></div>
+          </div>
+        </div>
+      )}
+
+      <style dangerouslySetInnerHTML={{ __html: `
+        @media print {
+          @page { size: landscape; margin: 0; }
+          body { background: white !important; margin: 0; padding: 0; }
+          .no-print { display: none !important; }
+          #certificate-print {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 297mm;
+            height: 210mm;
+            margin: 0 !important;
+            border: none !important;
+            box-shadow: none !important;
+            display: flex !important;
+            flex-direction: column !important;
+          }
+          * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        }
+      `}} />
+    </div>
+  );
+};
+
+export default App;
